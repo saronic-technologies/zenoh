@@ -734,8 +734,13 @@ impl Primitives for Face {
                 }
                 get_mut_unchecked(&mut res).face_ctxs.remove(&src_fid);
                 Resource::clean(&mut res);
-            } else if let [last_owner] = &mut *remaining {
-                last_owner.unpropagate_last_non_owned_subscriber(ctx.reborrow(), res.clone())
+            } else {
+                if let [last_owner] = &mut *remaining {
+                    last_owner.unpropagate_last_non_owned_subscriber(ctx.reborrow(), res.clone())
+                }
+                // Other faces still subscribe here; drop the closed face's context or it
+                // keeps the face's FaceState alive for as long as the resource lives
+                get_mut_unchecked(&mut res).face_ctxs.remove(&src_fid);
             }
         }
 
@@ -758,8 +763,11 @@ impl Primitives for Face {
                     get_mut_unchecked(&mut res).face_ctxs.remove(&src_fid);
                     Resource::clean(&mut res);
                 }
-                [(last_owner, _)] if last_owner != &region => hats[last_owner]
-                    .unpropagate_last_non_owned_queryable(ctx.reborrow(), res.clone()),
+                [(last_owner, _)] if last_owner != &region => {
+                    hats[last_owner]
+                        .unpropagate_last_non_owned_queryable(ctx.reborrow(), res.clone());
+                    get_mut_unchecked(&mut res).face_ctxs.remove(&src_fid);
+                }
                 _ => {
                     for hat in hats.values_mut() {
                         let other_info = remaining
@@ -769,6 +777,7 @@ impl Primitives for Face {
 
                         hat.propagate_queryable(ctx.reborrow(), res.clone(), other_info);
                     }
+                    get_mut_unchecked(&mut res).face_ctxs.remove(&src_fid);
                 }
             }
         }
@@ -785,8 +794,11 @@ impl Primitives for Face {
                 }
                 get_mut_unchecked(&mut res).face_ctxs.remove(&src_fid);
                 Resource::clean(&mut res);
-            } else if let [last_owner] = &mut *remaining {
-                last_owner.unpropagate_last_non_owned_token(ctx.reborrow(), res.clone())
+            } else {
+                if let [last_owner] = &mut *remaining {
+                    last_owner.unpropagate_last_non_owned_token(ctx.reborrow(), res.clone())
+                }
+                get_mut_unchecked(&mut res).face_ctxs.remove(&src_fid);
             }
         }
 
